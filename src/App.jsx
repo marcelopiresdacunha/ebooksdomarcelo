@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { BookOpen, Sparkles, Library, ShoppingCart, CheckCircle, ArrowRight, Eye, ArrowLeft, Key } from 'lucide-react';
 
 export default function App() {
-  const envKey = import.meta.env.VITE_GEMINI_API_KEY || '';
-  const [customKey, setCustomKey] = useState(localStorage.getItem('gemini_key') || '');
+  const [apiKey, setApiKey] = useState(
+    import.meta.env.VITE_GEMINI_API_KEY || localStorage.getItem('gemini_key') || ''
+  );
   const [activeTab, setActiveTab] = useState('create');
   const [themeInput, setThemeInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -13,18 +14,23 @@ export default function App() {
 
   const handleSaveKey = (e) => {
     e.preventDefault();
-    localStorage.setItem('gemini_key', customKey.trim());
-    alert('Chave de API guardada no navegador!');
+    const cleanKey = apiKey.trim();
+    if (!cleanKey) {
+      alert('Por favor, digite uma chave de API válida.');
+      return;
+    }
+    localStorage.setItem('gemini_key', cleanKey);
+    alert('Chave de API guardada com sucesso no navegador!');
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!themeInput.trim()) return;
 
-    const effectiveKey = (envKey || customKey || localStorage.getItem('gemini_key') || '').trim();
+    const effectiveKey = (apiKey || localStorage.getItem('gemini_key') || '').trim();
 
     if (!effectiveKey) {
-      alert('Adicione a sua chave de API do Gemini no campo abaixo para gerar o e-book.');
+      alert('Cole a sua chave de API do Gemini no campo "Chave de API do Gemini" abaixo para gerar o e-book.');
       return;
     }
 
@@ -52,12 +58,12 @@ export default function App() {
         })
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error?.message || 'Chave inválida ou erro na API');
+        throw new Error(data.error?.message || 'Chave de API inválida ou erro na API');
       }
 
-      const data = await response.json();
       const rawText = data.candidates[0].content.parts[0].text;
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
 
@@ -71,11 +77,11 @@ export default function App() {
         setThemeInput('');
         setActiveTab('library');
       } else {
-        alert('Não foi possível formatar a resposta da IA. Tente novamente.');
+        alert('Não foi possível formatar o e-book gerado pela IA. Tente novamente.');
       }
     } catch (err) {
       console.error(err);
-      alert(`Falha na ligação: ${err.message}`);
+      alert(`Erro na ligação: ${err.message}`);
     } finally {
       setIsGenerating(false);
     }
@@ -184,30 +190,121 @@ export default function App() {
                   </button>
                 </form>
 
-                <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl space-y-2">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase">
-                    <Key className="w-4 h-4 text-amber-400" /> Chave da API do Gemini (Caso não esteja salva na Vercel)
+                <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl space-y-3">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                    <Key className="w-4 h-4 text-amber-400" /> Chave de API do Gemini (Obrigatório)
                   </label>
                   <div className="flex gap-2">
                     <input
                       type="password"
-                      value={customKey}
-                      onChange={(e) => setCustomKey(e.target.value)}
-                      placeholder="Cole a sua chave AIzaSy..."
-                      className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                      placeholder="Cole aqui a sua chave AIzaSy..."
+                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
                     />
                     <button
                       type="button"
                       onClick={handleSaveKey}
-                      className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium cursor-pointer"
+                      className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition"
                     >
                       Guardar
                     </button>
                   </div>
+                  <p className="text-xs text-slate-500">
+                    Obtenha a sua chave gratuita em <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-indigo-400 underline">aistudio.google.com</a>
+                  </p>
                 </div>
               </div>
             )}
 
             {activeTab === 'library' && (
               <div className="space-y-6">
-                <h2 className="text-2xl font-
+                <h2 className="text-2xl font-bold text-white">Sua Biblioteca de E-books Gerados</h2>
+                {ebooksList.length === 0 ? (
+                  <p className="text-slate-500">Nenhum e-book gerado ainda. Vá à aba "Criar com IA".</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {ebooksList.map((book) => (
+                      <div key={book.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-6">
+                        <div className="space-y-4">
+                          <div className="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-xl flex items-center justify-center">
+                            <BookOpen className="w-6 h-6" />
+                          </div>
+                          <h3 className="text-xl font-bold text-white">{book.title}</h3>
+                        </div>
+
+                        <div className="space-y-2">
+                          <button
+                            onClick={() => setReadingBook(book)}
+                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" /> Ler E-book Completo
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setActiveEbook(book);
+                              setActiveTab('sales');
+                            }}
+                            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+                          >
+                            Ver Página de Vendas <ArrowRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'sales' && activeEbook && (
+              <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+                <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 p-10 text-center space-y-6 border-b border-slate-800">
+                  <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest">
+                    Oferta Exclusiva
+                  </span>
+                  <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight">
+                    {activeEbook.title}
+                  </h1>
+                </div>
+
+                <div className="p-8 md:p-10 space-y-8">
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                      <BookOpen className="w-5 h-5 text-indigo-400" /> O que vai aprender:
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {activeEbook.chapters.map((chap, idx) => (
+                        <div key={idx} className="bg-slate-950/60 border border-slate-800 p-4 rounded-xl flex items-start gap-3">
+                          <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                          <span className="text-sm font-medium text-slate-200">{chap.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950 border border-indigo-500/30 p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Preço Promocional</span>
+                      <div className="text-4xl font-extrabold text-white">
+                        R$ {activeEbook.price}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => alert('Redirecionando para o gateway de pagamento...')}
+                      className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+                    >
+                      Garantir Meu Acesso Agora <ArrowRight className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
