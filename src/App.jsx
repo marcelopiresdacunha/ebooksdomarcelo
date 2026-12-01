@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { BookOpen, Sparkles, Library, ShoppingCart, CheckCircle, ArrowRight, Eye, ArrowLeft, Key } from 'lucide-react';
 
 export default function App() {
+  const apiKey = import.meta.env.VITE_GEMINI_API_KEY || localStorage.getItem('gemini_key') || '';
   const [activeTab, setActiveTab] = useState('create');
-  const [apiKey, setApiKey] = useState(localStorage.getItem('gemini_key') || '');
+  const [customKey, setCustomKey] = useState(localStorage.getItem('gemini_key') || '');
   const [themeInput, setThemeInput] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [readingBook, setReadingBook] = useState(null);
@@ -12,15 +13,18 @@ export default function App() {
 
   const handleSaveKey = (e) => {
     e.preventDefault();
-    localStorage.setItem('gemini_key', apiKey);
-    alert('Chave de API salva com sucesso!');
+    localStorage.setItem('gemini_key', customKey);
+    alert('Chave de API guardada no navegador!');
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!themeInput.trim()) return;
-    if (!apiKey.trim()) {
-      alert('Por favor, insira sua chave da API do Gemini abaixo para gerar e-books reais.');
+
+    const effectiveKey = apiKey || customKey;
+
+    if (!effectiveKey.trim()) {
+      alert('Por favor, adicione a sua chave de API do Gemini para gerar e-books.');
       return;
     }
 
@@ -40,7 +44,7 @@ export default function App() {
     }`;
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`, {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${effectiveKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -66,7 +70,7 @@ export default function App() {
       }
     } catch (err) {
       console.error(err);
-      alert('Erro ao conectar com o Gemini. Verifique sua chave de API.');
+      alert('Erro ao conectar com o Gemini. Verifique a chave de API.');
     } finally {
       setIsGenerating(false);
     }
@@ -165,7 +169,7 @@ export default function App() {
                     {isGenerating ? (
                       <>
                         <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        A IA está escrevendo seu e-book...
+                        A IA está a escrever o seu e-book...
                       </>
                     ) : (
                       <>
@@ -175,27 +179,28 @@ export default function App() {
                   </button>
                 </form>
 
-                {/* API Key Box */}
-                <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl space-y-2">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase">
-                    <Key className="w-4 h-4 text-amber-400" /> Chave de API do Gemini (Grátis)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="Cole sua chave AIzaSy..."
-                      className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
-                    />
-                    <button
-                      onClick={handleSaveKey}
-                      className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
-                    >
-                      Salvar
-                    </button>
+                {!apiKey && (
+                  <div className="bg-slate-900/60 border border-slate-800 p-4 rounded-xl space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase">
+                      <Key className="w-4 h-4 text-amber-400" /> Chave de API do Gemini
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        value={customKey}
+                        onChange={(e) => setCustomKey(e.target.value)}
+                        placeholder="Cole a sua chave AIzaSy..."
+                        className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                      <button
+                        onClick={handleSaveKey}
+                        className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg text-sm font-medium"
+                      >
+                        Guardar
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -203,7 +208,7 @@ export default function App() {
               <div className="space-y-6">
                 <h2 className="text-2xl font-bold text-white">Sua Biblioteca de E-books Gerados</h2>
                 {ebooksList.length === 0 ? (
-                  <p className="text-slate-500">Nenhum e-book gerado ainda. Vá na aba "Criar com IA".</p>
+                  <p className="text-slate-500">Nenhum e-book gerado ainda. Vá à aba "Criar com IA".</p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {ebooksList.map((book) => (
@@ -254,7 +259,7 @@ export default function App() {
                 <div className="p-8 md:p-10 space-y-8">
                   <div className="space-y-4">
                     <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      <BookOpen className="w-5 h-5 text-indigo-400" /> O que você vai aprender:
+                      <BookOpen className="w-5 h-5 text-indigo-400" /> O que vai aprender:
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {activeEbook.chapters.map((chap, idx) => (
