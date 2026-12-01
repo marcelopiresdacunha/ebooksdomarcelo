@@ -30,27 +30,28 @@ export default function App() {
     const effectiveKey = (apiKey || localStorage.getItem('gemini_key') || '').trim();
 
     if (!effectiveKey) {
-      alert('Cole a sua chave de API do Gemini no campo "Chave de API do Gemini" abaixo para gerar o e-book.');
+      alert('Cole a sua chave de API do Gemini no campo "Chave de API do Gemini" abaixo.');
       return;
     }
 
     setIsGenerating(true);
 
-    const prompt = `Você é um escritor profissional. Crie um e-book completo sobre o tema: "${themeInput}".
-    Responda APENAS em JSON válido com esta estrutura exata:
+    const prompt = `Você é um escritor profissional de e-books. Crie um e-book completo e detalhado sobre o tema: "${themeInput}".
+    Responda EXCLUSIVAMENTE em formato JSON válido, sem texto adicional antes ou depois, seguindo esta estrutura exata:
     {
       "title": "${themeInput}",
       "price": "47,00",
       "chapters": [
-        { "title": "Capítulo 1: Introdução", "content": "Texto detalhado e explicativo sobre o capítulo..." },
-        { "title": "Capítulo 2: Passo a Passo", "content": "Orientações práticas para o tema..." },
-        { "title": "Capítulo 3: Estratégias Avançadas", "content": "Técnicas eficientes e aprofundadas..." },
-        { "title": "Capítulo 4: Conclusão", "content": "Encerramento e próximos passos..." }
+        { "title": "Capítulo 1: Introdução Completa", "content": "Escreva aqui um texto longo, rico e explicativo sobre o capítulo..." },
+        { "title": "Capítulo 2: Guia Prático Passo a Passo", "content": "Escreva aqui orientações práticas e detalhadas..." },
+        { "title": "Capítulo 3: Estratégias Avançadas", "content": "Escreva aqui segredos e métodos avançados..." },
+        { "title": "Capítulo 4: Conclusão e Plano de Ação", "content": "Escreva aqui o encerramento e os próximos passos..." }
       ]
     }`;
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${effectiveKey}`, {
+      // Modelo atualizado para gemini-2.5-flash
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${effectiveKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -61,7 +62,7 @@ export default function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error?.message || 'Chave de API inválida ou erro na API');
+        throw new Error(data.error?.message || 'Erro na comunicação com a API Gemini.');
       }
 
       const rawText = data.candidates[0].content.parts[0].text;
@@ -167,7 +168,7 @@ export default function App() {
                       type="text"
                       value={themeInput}
                       onChange={(e) => setThemeInput(e.target.value)}
-                      placeholder="ex: maos macias e suaves..."
+                      placeholder="ex: mao macias e suaves..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
@@ -261,50 +262,4 @@ export default function App() {
             {activeTab === 'sales' && activeEbook && (
               <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
                 <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 p-10 text-center space-y-6 border-b border-slate-800">
-                  <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest">
-                    Oferta Exclusiva
-                  </span>
-                  <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight">
-                    {activeEbook.title}
-                  </h1>
-                </div>
-
-                <div className="p-8 md:p-10 space-y-8">
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                      <BookOpen className="w-5 h-5 text-indigo-400" /> O que vai aprender:
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {activeEbook.chapters.map((chap, idx) => (
-                        <div key={idx} className="bg-slate-950/60 border border-slate-800 p-4 rounded-xl flex items-start gap-3">
-                          <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span className="text-sm font-medium text-slate-200">{chap.title}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="bg-slate-950 border border-indigo-500/30 p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Preço Promocional</span>
-                      <div className="text-4xl font-extrabold text-white">
-                        R$ {activeEbook.price}
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => alert('Redirecionando para o gateway de pagamento...')}
-                      className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition cursor-pointer"
-                    >
-                      Garantir Meu Acesso Agora <ArrowRight className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
-        )}
-      </main>
-    </div>
-  );
-}
+                  <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-4 py-1.
