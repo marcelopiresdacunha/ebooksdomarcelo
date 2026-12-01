@@ -30,7 +30,7 @@ export default function App() {
     const effectiveKey = (apiKey || localStorage.getItem('gemini_key') || '').trim();
 
     if (!effectiveKey) {
-      alert('Cole a sua chave de API do Gemini no campo "Chave de API do Gemini" abaixo.');
+      alert('Cole a sua chave de API do Gemini no campo abaixo para gerar o e-book.');
       return;
     }
 
@@ -42,7 +42,7 @@ export default function App() {
       "title": "${themeInput}",
       "price": "47,00",
       "chapters": [
-        { "title": "Capítulo 1: Introdução Completa", "content": "Escreva aqui um texto longo, rico e explicativo sobre o capítulo..." },
+        { "title": "Capítulo 1: Introdução Completa", "content": "Escreva aqui um texto longo, rico e explicativo..." },
         { "title": "Capítulo 2: Guia Prático Passo a Passo", "content": "Escreva aqui orientações práticas e detalhadas..." },
         { "title": "Capítulo 3: Estratégias Avançadas", "content": "Escreva aqui segredos e métodos avançados..." },
         { "title": "Capítulo 4: Conclusão e Plano de Ação", "content": "Escreva aqui o encerramento e os próximos passos..." }
@@ -50,7 +50,6 @@ export default function App() {
     }`;
 
     try {
-      // Modelo atualizado para gemini-2.5-flash
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${effectiveKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -168,7 +167,7 @@ export default function App() {
                       type="text"
                       value={themeInput}
                       onChange={(e) => setThemeInput(e.target.value)}
-                      placeholder="ex: mao macias e suaves..."
+                      placeholder="ex: maos macias e suaves..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
@@ -176,90 +175,4 @@ export default function App() {
                   <button
                     type="submit"
                     disabled={isGenerating || !themeInput.trim()}
-                    className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    {isGenerating ? (
-                      <>
-                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        A IA está a escrever o seu e-book...
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-5 h-5" /> Gerar E-book com IA
-                      </>
-                    )}
-                  </button>
-                </form>
-
-                <div className="bg-slate-900/60 border border-slate-800 p-5 rounded-2xl space-y-3">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                    <Key className="w-4 h-4 text-amber-400" /> Chave de API do Gemini (Obrigatório)
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="Cole aqui a sua chave AIzaSy..."
-                      className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveKey}
-                      className="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition"
-                    >
-                      Guardar
-                    </button>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Obtenha a sua chave gratuita em <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-indigo-400 underline">aistudio.google.com</a>
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'library' && (
-              <div className="space-y-6">
-                <h2 className="text-2xl font-bold text-white">Sua Biblioteca de E-books Gerados</h2>
-                {ebooksList.length === 0 ? (
-                  <p className="text-slate-500">Nenhum e-book gerado ainda. Vá à aba "Criar com IA".</p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {ebooksList.map((book) => (
-                      <div key={book.id} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-6">
-                        <div className="space-y-4">
-                          <div className="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-xl flex items-center justify-center">
-                            <BookOpen className="w-6 h-6" />
-                          </div>
-                          <h3 className="text-xl font-bold text-white">{book.title}</h3>
-                        </div>
-
-                        <div className="space-y-2">
-                          <button
-                            onClick={() => setReadingBook(book)}
-                            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-                          >
-                            <Eye className="w-4 h-4" /> Ler E-book Completo
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setActiveEbook(book);
-                              setActiveTab('sales');
-                            }}
-                            className="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-medium text-sm flex items-center justify-center gap-2 transition cursor-pointer"
-                          >
-                            Ver Página de Vendas <ArrowRight className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'sales' && activeEbook && (
-              <div className="max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-                <div className="bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 p-10 text-center space-y-6 border-b border-slate-800">
-                  <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-4 py-1.
+                    className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white py-3 rounded-xl font
