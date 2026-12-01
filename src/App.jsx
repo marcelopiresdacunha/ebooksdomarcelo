@@ -50,7 +50,6 @@ export default function App() {
     }`;
 
     try {
-      // Endpoint atualizado para o modelo gemini-3.8-flash
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${effectiveKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -130,4 +129,55 @@ export default function App() {
 
       <main className="max-w-6xl mx-auto px-6 py-10">
         {readingBook ? (
-          <div className="max-w
+          <div className="max-w-3xl mx-auto space-y-8 bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-2xl">
+            <button
+              onClick={() => setReadingBook(null)}
+              className="flex items-center gap-2 text-indigo-400 hover:text-indigo-300 text-sm font-medium transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" /> Voltar à Biblioteca
+            </button>
+
+            <div className="border-b border-slate-800 pb-6">
+              <h1 className="text-3xl font-extrabold text-white mb-2">{readingBook.title}</h1>
+              <p className="text-sm text-slate-400">E-book gerado por Inteligência Artificial</p>
+            </div>
+
+            <div className="space-y-8">
+              {readingBook.chapters.map((chap, idx) => (
+                <div key={idx} className="space-y-3 bg-slate-950/60 p-6 rounded-2xl border border-slate-800/80">
+                  <h3 className="text-xl font-bold text-indigo-300">{chap.title}</h3>
+                  <p className="text-slate-300 leading-relaxed text-base whitespace-pre-line">{chap.content}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <>
+            {activeTab === 'create' && (
+              <div className="max-w-xl mx-auto space-y-8">
+                <div className="text-center space-y-3">
+                  <h1 className="text-4xl font-extrabold tracking-tight text-white">Gerador de E-books com IA</h1>
+                  <p className="text-slate-400">Digite qualquer tema e a IA escreverá o e-book inteiro em segundos.</p>
+                </div>
+
+                <form onSubmit={handleCreate} className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Tema do E-book</label>
+                    <input
+                      type="text"
+                      value={themeInput}
+                      onChange={(e) => setThemeInput(e.target.value)}
+                      placeholder="ex: maos macias e suaves..."
+                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isGenerating || !themeInput.trim()}
+                    className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white py-3 rounded-xl font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        A
