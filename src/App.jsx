@@ -24,19 +24,41 @@ export default function App() {
     alert('Chave de API guardada com sucesso!');
   };
 
-  const fetchGemini = async (promptText, key) => {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error?.message || 'Erro na resposta do Gemini API.');
+  // Função de requisição com sistema de nova tentativa (retry) em picos de tráfego
+  const fetchGeminiWithRetry = async (promptText, key, retries = 3, delayMs = 2000) => {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
+
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+        });
+
+        const data = await res.json();
+
+        if (res.ok) {
+          const candidate = data.candidates && data.candidates[0];
+          const textPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
+          if (textPart && textPart.text) return textPart.text;
+        }
+
+        // Se der erro de alta procura (503 / high demand), aguarda e tenta novamente
+        if (data.error?.message?.includes('high demand') || res.status === 503 || res.status === 429) {
+          if (attempt < retries) {
+            setGenerationProgress(`Servidores sobrecarregados. Nova tentativa em ${delayMs / 1000}s (Tentativa ${attempt}/${retries})...`);
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            continue;
+          }
+        }
+
+        throw new Error(data.error?.message || 'Erro na resposta do Gemini API.');
+      } catch (err) {
+        if (attempt === retries) throw err;
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
     }
-    const candidate = data.candidates && data.candidates[0];
-    const textPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
-    return textPart ? textPart.text : '';
   };
 
   const handleCreate = async (e) => {
@@ -62,15 +84,15 @@ export default function App() {
         "subtitle": "Subtítulo Persuasivo",
         "price": "97,00",
         "chaptersOutline": [
-          { "chapterNum": 1, "title": "Nome do Capítulo 1", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
-          { "chapterNum": 2, "title": "Nome do Capítulo 2", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
-          { "chapterNum": 3, "title": "Nome do Capítulo 3", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
-          { "chapterNum": 4, "title": "Nome do Capítulo 4", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
-          { "chapterNum": 5, "title": "Nome do Capítulo 5", "imagePrompt": "Prompt em inglês para imagem 3d digital art" }
+          { "chapterNum": 1, "title": "Nome do Capítulo 1", "imagePrompt": "Prompt em inglês conciso para imagem 3d digital art render" },
+          { "chapterNum": 2, "title": "Nome do Capítulo 2", "imagePrompt": "Prompt em inglês conciso para imagem 3d digital art render" },
+          { "chapterNum": 3, "title": "Nome do Capítulo 3", "imagePrompt": "Prompt em inglês conciso para imagem 3d digital art render" },
+          { "chapterNum": 4, "title": "Nome do Capítulo 4", "imagePrompt": "Prompt em inglês conciso para imagem 3d digital art render" },
+          { "chapterNum": 5, "title": "Nome do Capítulo 5", "imagePrompt": "Prompt em inglês conciso para imagem 3d digital art render" }
         ]
       }`;
 
-      const rawOutline = await fetchGemini(outlinePrompt, effectiveKey);
+      const rawOutline = await fetchGeminiWithRetry(outlinePrompt, effectiveKey);
       const jsonOutlineMatch = rawOutline.match(/\{[\s\S]*\}/);
       if (!jsonOutlineMatch) throw new Error('Não foi possível formatar o sumário inicial da IA.');
 
@@ -80,20 +102,20 @@ export default function App() {
 
       for (let i = 0; i < chaptersList.length; i++) {
         const chap = chaptersList[i];
-        setGenerationProgress(`A escrever o Capítulo ${i + 1} de ${chaptersList.length}: ${chap.title}...`);
+        setGenerationProgress(`A escrever e ilustrar o Capítulo ${i + 1} de ${chaptersList.length}: ${chap.title}...`);
 
-        const contentPrompt = `Escreva o conteúdo completo, extenso, denso e educativo para o Capítulo ${chap.chapterNum}: "${chap.title}" do e-book sobre "${themeInput}".
-        Desenvolva vários tópicos com explicações detalhadas, conceitos e orientações práticas. Seja amplo e explicativo.`;
+        const contentPrompt = `Escreva o conteúdo completo, extenso e educativo para o Capítulo ${chap.chapterNum}: "${chap.title}" do e-book sobre "${themeInput}".
+        Desenvolva tópicos detalhados com explicações, passos de ação e guia prático.`;
 
         let chapContent = '';
         try {
-          chapContent = await fetchGemini(contentPrompt, effectiveKey);
+          chapContent = await fetchGeminiWithRetry(contentPrompt, effectiveKey);
         } catch (err) {
           console.warn(`Aviso no capítulo ${i + 1}:`, err);
-          chapContent = `Conteúdo do capítulo ${chap.title} em compilação.`;
+          chapContent = `Conteúdo do capítulo em desenvolvimento.`;
         }
 
-        const cleanPrompt = encodeURIComponent((chap.imagePrompt || themeInput) + ' clean render');
+        const cleanPrompt = encodeURIComponent((chap.imagePrompt || themeInput) + ' clean 3d render');
         const imageUrl = `https://image.pollinations.ai/prompt/${cleanPrompt}?width=800&height=450&nologo=true&seed=${Date.now() + i}`;
 
         fullChapters.push({
@@ -346,37 +368,4 @@ export default function App() {
                     <h3 className="text-lg font-bold text-white flex items-center gap-2">
                       <BookOpen className="w-5 h-5 text-indigo-400" /> Estrutura dos capítulos inclusos:
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {activeEbook.chapters.map((chap, idx) => (
-                        <div key={idx} className="bg-slate-950/60 border border-slate-800 p-4 rounded-xl flex items-start gap-3">
-                          <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span className="text-sm font-medium text-slate-200">{chap.title}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="bg-slate-950 border border-indigo-500/30 p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Preço Promocional</span>
-                      <div className="text-4xl font-extrabold text-white">
-                        R$ {activeEbook.price}
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => alert('Integração com gateway de pagamento!')}
-                      className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition cursor-pointer"
-                    >
-                      Garantir Meu Acesso Agora <ArrowRight className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
-  );
-}
+                    <div className="
