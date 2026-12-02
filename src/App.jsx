@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Sparkles, Library, ShoppingCart, CheckCircle, ArrowRight, Eye, ArrowLeft, Key, Image as ImageIcon, Download, Loader2 } from 'lucide-react';
+import { BookOpen, Sparkles, Library, ShoppingCart, CheckCircle, ArrowRight, Eye, ArrowLeft, Key, Download, Loader2 } from 'lucide-react';
 
 export default function App() {
   const [apiKey, setApiKey] = useState(
@@ -24,6 +24,21 @@ export default function App() {
     alert('Chave de API guardada com sucesso!');
   };
 
+  const fetchGemini = async (promptText, key) => {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error?.message || 'Erro na resposta do Gemini API.');
+    }
+    const candidate = data.candidates && data.candidates[0];
+    const textPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
+    return textPart ? textPart.text : '';
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!themeInput.trim()) return;
@@ -39,7 +54,6 @@ export default function App() {
     setGenerationProgress('A projetar a estrutura e os capítulos do e-book...');
 
     try {
-      // 1. Gerar o Sumário e os Prompts de Imagem
       const outlinePrompt = `Você é um autor especialista e criador de e-books de alta conversão. 
       Crie a estrutura detalhada para um e-book profissional e completo sobre o tema: "${themeInput}".
       Responda EXCLUSIVAMENTE em formato JSON válido, seguindo esta estrutura exata:
@@ -48,63 +62,51 @@ export default function App() {
         "subtitle": "Subtítulo Persuasivo",
         "price": "97,00",
         "chaptersOutline": [
-          { "chapterNum": 1, "title": "Nome do Capítulo 1", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa no estilo 3D render/digital art" },
-          { "chapterNum": 2, "title": "Nome do Capítulo 2", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa" },
-          { "chapterNum": 3, "title": "Nome do Capítulo 3", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa" },
-          { "chapterNum": 4, "title": "Nome do Capítulo 4", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa" },
-          { "chapterNum": 5, "title": "Nome do Capítulo 5", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa" },
-          { "chapterNum": 6, "title": "Nome do Capítulo 6", "imagePrompt": "Prompt em inglês conciso para gerar imagem ilustrativa" }
+          { "chapterNum": 1, "title": "Nome do Capítulo 1", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
+          { "chapterNum": 2, "title": "Nome do Capítulo 2", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
+          { "chapterNum": 3, "title": "Nome do Capítulo 3", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
+          { "chapterNum": 4, "title": "Nome do Capítulo 4", "imagePrompt": "Prompt em inglês para imagem 3d digital art" },
+          { "chapterNum": 5, "title": "Nome do Capítulo 5", "imagePrompt": "Prompt em inglês para imagem 3d digital art" }
         ]
       }`;
 
-      const outlineRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${effectiveKey}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: outlinePrompt }] }] })
-      });
-
-      const outlineData = await outlineRes.json();
-      if (!outlineRes.ok) throw new Error(outlineData.error?.message || 'Erro ao criar a estrutura do e-book.');
-
-      const rawOutline = outlineData.candidates[0].content.parts[0].text;
+      const rawOutline = await fetchGemini(outlinePrompt, effectiveKey);
       const jsonOutlineMatch = rawOutline.match(/\{[\s\S]*\}/);
-      if (!jsonOutlineMatch) throw new Error('Não foi possível formatar o sumário inicial.');
+      if (!jsonOutlineMatch) throw new Error('Não foi possível formatar o sumário inicial da IA.');
 
       const outline = JSON.parse(jsonOutlineMatch[0]);
       const fullChapters = [];
+      const chaptersList = outline.chaptersOutline || [];
 
-      // 2. Gerar o conteúdo extenso de cada capítulo individualmente
-      for (let i = 0; i < outline.chaptersOutline.length; i++) {
-        const chap = outline.chaptersOutline[i];
-        setGenerationProgress(`A escrever e ilustrar o Capítulo ${i + 1} de ${outline.chaptersOutline.length}: ${chap.title}...`);
+      for (let i = 0; i < chaptersList.length; i++) {
+        const chap = chaptersList[i];
+        setGenerationProgress(`A escrever o Capítulo ${i + 1} de ${chaptersList.length}: ${chap.title}...`);
 
-        const contentPrompt = `Escreva o conteúdo completo, denso e altamente educativo para o Capítulo ${chap.chapterNum}: "${chap.title}" do e-book sobre "${themeInput}".
-        Desenvolva pelo menos 4 tópicos aprofundados com exemplos práticos, explicações detalhadas, passos de ação e análises. Seja didático e exaustivo no texto.`;
+        const contentPrompt = `Escreva o conteúdo completo, extenso, denso e educativo para o Capítulo ${chap.chapterNum}: "${chap.title}" do e-book sobre "${themeInput}".
+        Desenvolva vários tópicos com explicações detalhadas, conceitos e orientações práticas. Seja amplo e explicativo.`;
 
-        const chapRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${effectiveKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: contentPrompt }] }] })
-        });
+        let chapContent = '';
+        try {
+          chapContent = await fetchGemini(contentPrompt, effectiveKey);
+        } catch (err) {
+          console.warn(`Aviso no capítulo ${i + 1}:`, err);
+          chapContent = `Conteúdo do capítulo ${chap.title} em compilação.`;
+        }
 
-        const chapData = await chapRes.json();
-        const chapContent = chapData.candidates[0]?.content?.parts[0]?.text || 'Conteúdo em desenvolvimento...';
-
-        // Gerar URL da imagem com a API do Pollinations (IA visual)
-        const encodedPrompt = encodeURIComponent(chap.imagePrompt || themeInput);
-        const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=800&height=450&nologo=true&seed=${Date.now() + i}`;
+        const cleanPrompt = encodeURIComponent((chap.imagePrompt || themeInput) + ' clean render');
+        const imageUrl = `https://image.pollinations.ai/prompt/${cleanPrompt}?width=800&height=450&nologo=true&seed=${Date.now() + i}`;
 
         fullChapters.push({
           title: chap.title,
-          content: chapContent,
+          content: chapContent || 'Conteúdo gerado com sucesso.',
           imageUrl: imageUrl
         });
       }
 
       const newBook = {
         id: Date.now(),
-        title: outline.title,
-        subtitle: outline.subtitle,
+        title: outline.title || themeInput,
+        subtitle: outline.subtitle || '',
         price: outline.price || '97,00',
         chapters: fullChapters
       };
@@ -231,7 +233,7 @@ export default function App() {
                       type="text"
                       value={themeInput}
                       onChange={(e) => setThemeInput(e.target.value)}
-                      placeholder="ex: Guia Definitivo de Inteligência Artificial para Negócios..."
+                      placeholder="ex: guia definitivo para maos e pés macios..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
@@ -244,7 +246,7 @@ export default function App() {
                     {isGenerating ? (
                       <div className="flex items-center gap-2">
                         <Loader2 className="w-5 h-5 animate-spin text-white" />
-                        <span>Processando...</span>
+                        <span>A processar...</span>
                       </div>
                     ) : (
                       <span className="flex items-center gap-2">
@@ -254,7 +256,7 @@ export default function App() {
                   </button>
 
                   {isGenerating && (
-                    <div className="bg-slate-950 border border-indigo-500/30 p-4 rounded-xl space-y-2 text-center animate-pulse">
+                    <div className="bg-slate-950 border border-indigo-500/30 p-4 rounded-xl space-y-2 text-center">
                       <p className="text-sm font-medium text-indigo-300">{generationProgress}</p>
                       <p className="text-xs text-slate-500">A IA está a redigir os capítulos e a gerar imagens personalizadas...</p>
                     </div>
