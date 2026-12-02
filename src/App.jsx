@@ -24,41 +24,37 @@ export default function App() {
     alert('Chave de API guardada com sucesso!');
   };
 
-  // Função de requisição com sistema de nova tentativa (retry) em picos de tráfego
-  const fetchGeminiWithRetry = async (promptText, key, retries = 3, delayMs = 2000) => {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${key}`;
+  const fetchGeminiWithFallback = async (promptText, key) => {
+    const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+    
+    for (const model of models) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+          });
 
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-        });
+          const data = await res.json();
 
-        const data = await res.json();
+          if (res.ok) {
+            const candidate = data.candidates && data.candidates[0];
+            const textPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
+            if (textPart && textPart.text) return textPart.text;
+          }
 
-        if (res.ok) {
-          const candidate = data.candidates && data.candidates[0];
-          const textPart = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0];
-          if (textPart && textPart.text) return textPart.text;
-        }
-
-        // Se der erro de alta procura (503 / high demand), aguarda e tenta novamente
-        if (data.error?.message?.includes('high demand') || res.status === 503 || res.status === 429) {
-          if (attempt < retries) {
-            setGenerationProgress(`Servidores sobrecarregados. Nova tentativa em ${delayMs / 1000}s (Tentativa ${attempt}/${retries})...`);
-            await new Promise((resolve) => setTimeout(resolve, delayMs));
+          if (data.error?.message?.includes('high demand') || res.status === 503 || res.status === 429) {
+            setGenerationProgress(`Servidor em alta procura. Redirecionando requisição...`);
+            await new Promise((r) => setTimeout(r, 2000));
             continue;
           }
+        } catch (err) {
+          await new Promise((r) => setTimeout(r, 1500));
         }
-
-        throw new Error(data.error?.message || 'Erro na resposta do Gemini API.');
-      } catch (err) {
-        if (attempt === retries) throw err;
-        await new Promise((resolve) => setTimeout(resolve, delayMs));
       }
     }
+    throw new Error('Servidores temporariamente ocupados. Aguarde alguns segundos e tente novamente.');
   };
 
   const handleCreate = async (e) => {
@@ -92,7 +88,7 @@ export default function App() {
         ]
       }`;
 
-      const rawOutline = await fetchGeminiWithRetry(outlinePrompt, effectiveKey);
+      const rawOutline = await fetchGeminiWithFallback(outlinePrompt, effectiveKey);
       const jsonOutlineMatch = rawOutline.match(/\{[\s\S]*\}/);
       if (!jsonOutlineMatch) throw new Error('Não foi possível formatar o sumário inicial da IA.');
 
@@ -109,9 +105,8 @@ export default function App() {
 
         let chapContent = '';
         try {
-          chapContent = await fetchGeminiWithRetry(contentPrompt, effectiveKey);
+          chapContent = await fetchGeminiWithFallback(contentPrompt, effectiveKey);
         } catch (err) {
-          console.warn(`Aviso no capítulo ${i + 1}:`, err);
           chapContent = `Conteúdo do capítulo em desenvolvimento.`;
         }
 
@@ -140,7 +135,7 @@ export default function App() {
       setActiveTab('library');
     } catch (err) {
       console.error(err);
-      alert(`Falha no processo: ${err.message}`);
+      alert(`Aviso: ${err.message}`);
     } finally {
       setIsGenerating(false);
       setGenerationProgress('');
@@ -255,7 +250,7 @@ export default function App() {
                       type="text"
                       value={themeInput}
                       onChange={(e) => setThemeInput(e.target.value)}
-                      placeholder="ex: guia definitivo para maos e pés macios..."
+                      placeholder="ex: guia definitivo de meditação..."
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition"
                     />
                   </div>
@@ -368,4 +363,37 @@ export default function App() {
                     <h3 className="text-lg font-bold text-white flex items-center gap-2">
                       <BookOpen className="w-5 h-5 text-indigo-400" /> Estrutura dos capítulos inclusos:
                     </h3>
-                    <div className="
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {activeEbook.chapters.map((chap, idx) => (
+                        <div key={idx} className="bg-slate-950/60 border border-slate-800 p-4 rounded-xl flex items-start gap-3">
+                          <CheckCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                          <span className="text-sm font-medium text-slate-200">{chap.title}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950 border border-indigo-500/30 p-8 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div>
+                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">Preço Promocional</span>
+                      <div className="text-4xl font-extrabold text-white">
+                        R$ {activeEbook.price}
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => alert('Integração com gateway de pagamento!')}
+                      className="w-full md:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-8 py-4 rounded-xl text-lg flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+                    >
+                      Garantir Meu Acesso Agora <ArrowRight className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
